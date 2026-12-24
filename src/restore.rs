@@ -167,6 +167,12 @@ fn restore_session(session: &Session, cfg: &Config, size: (u32, u32)) -> Result<
         } else {
             out
         };
+        // `-n` above turned automatic-rename off for the window. Turn it back
+        // on where tmux had been naming it, or the recorded name would stay
+        // frozen from the first restore on.
+        if w.automatic_rename {
+            tmux::run_ok(&["set-option", "-w", "-t", &first_pane_id, "automatic-rename", "on"]);
+        }
         let mut pane_ids = vec![first_pane_id.clone()];
 
         // Remaining panes: split off the first pane (plain shells), fix geometry below.

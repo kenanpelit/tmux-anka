@@ -4,6 +4,19 @@ All notable changes to tmux-anka are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.13.5] - 2026-12-24
+
+### Fixed
+
+- Every restore froze all window names: windows are recreated with `-n`,
+  which turns `automatic-rename` off, and it was never turned back on. A
+  window tmux had been naming (`automatic-rename-format`) kept the name it
+  had at save time forever. Restore and `freeze --script` now turn it on
+  again for those windows; names set by hand stay fixed.
+- Snapshots always recorded `automatic_rename: true`, whatever the window's
+  state was. The real state is saved now. Snapshots written by older
+  versions are restored as before, with fixed names.
+
 ## [0.13.4] - 2026-10-28
 
 ### Fixed

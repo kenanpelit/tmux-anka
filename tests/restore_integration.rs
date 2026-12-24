@@ -37,6 +37,34 @@ fn restore_rebuilds_session_tree() {
 }
 
 #[test]
+fn restore_keeps_automatic_names_automatic_and_chosen_names_fixed() {
+    if !has_tmux() {
+        eprintln!("skipping: tmux not installed");
+        return;
+    }
+    let s = Server::start("autoname");
+    s.tmux(&["new-session", "-d", "-s", "work", "-x", "200", "-y", "50"]);
+    s.tmux(&["new-window", "-t", "work", "-n", "chosen"]);
+    let state = |s: &Server| {
+        s.tmux(&["list-windows", "-t", "work", "-F", "#{automatic-rename}"])
+            .lines()
+            .map(String::from)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(state(&s), ["1", "0"], "the premise: `-n` pins a name");
+
+    let out = s.anka(&["save", "snap"]);
+    assert!(out.status.success(), "save failed: {}", err(&out));
+    s.tmux(&["kill-session", "-t", "work"]);
+    let out = s.anka(&["restore", "snap"]);
+    assert!(out.status.success(), "restore failed: {}", err(&out));
+
+    assert_eq!(state(&s), ["1", "0"], "restore must not pin automatic names");
+    let names = s.tmux(&["list-windows", "-t", "work", "-F", "#{window_name}"]);
+    assert_eq!(names.lines().nth(1), Some("chosen"));
+}
+
+#[test]
 fn restore_preserves_pane_cwd() {
     if !has_tmux() {
         eprintln!("skipping: tmux not installed");

@@ -69,6 +69,7 @@ struct WinMeta {
     name: String,
     active: bool,
     layout: String,
+    automatic_rename: bool,
 }
 
 /// Build the snapshot model plus a list of (pane_id, relative content path)
@@ -121,7 +122,7 @@ fn capture(cfg: &Config) -> Result<(Snapshot, Vec<(String, String)>)> {
                 name: meta.map(|m| m.name.clone()).unwrap_or_default(),
                 active: meta.map(|m| m.active).unwrap_or(false),
                 layout: meta.map(|m| m.layout.clone()).unwrap_or_default(),
-                automatic_rename: true,
+                automatic_rename: meta.map(|m| m.automatic_rename).unwrap_or(false),
                 panes: panes_vec,
             });
         }
@@ -280,18 +281,20 @@ fn query_windows() -> Result<BTreeMap<(String, u32), WinMeta>> {
         "#{window_index}",
         "#{window_active}",
         "#{window_layout}",
+        "#{automatic-rename}",
         "#{window_name}",
     ]
     .join(&US.to_string());
     let out = tmux::run(&["list-windows", "-a", "-F", &fmt])?;
     let mut m = BTreeMap::new();
-    for f in records(&out, 5) {
+    for f in records(&out, 6) {
         m.insert(
             (f[0].clone(), f[1].parse().unwrap_or(0)),
             WinMeta {
                 active: f[2] == "1",
                 layout: f[3].clone(),
-                name: f[4].clone(),
+                automatic_rename: f[4] == "1",
+                name: f[5].clone(),
             },
         );
     }

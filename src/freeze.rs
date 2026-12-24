@@ -148,6 +148,10 @@ fn render_script(snap: &Snapshot) -> String {
                     "w=$(tmux new-window -d -P -F '#{{pane_id}}' -t {wtarget} -n {wname} -c {first_cwd})\n"
                 ));
             }
+            // `-n` pins the name; release it again where tmux chose it.
+            if w.automatic_rename {
+                out.push_str("tmux set-option -w -t \"$w\" automatic-rename on\n");
+            }
             let mut pane_vars = vec!["$w".to_string()];
             for (pi, p) in panes.iter().enumerate().skip(1) {
                 out.push_str(&format!(

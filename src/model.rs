@@ -58,7 +58,25 @@ pub fn parse_snapshot(data: &[u8]) -> Result<Snapshot> {
             header.schema
         );
     }
-    serde_json::from_slice(data).context("parsing snapshot")
+    let mut snap: Snapshot = serde_json::from_slice(data).context("parsing snapshot")?;
+    if !records_automatic_rename(&snap.anka_version) {
+        for w in snap.sessions.iter_mut().flat_map(|s| &mut s.windows) {
+            w.automatic_rename = false;
+        }
+    }
+    Ok(snap)
+}
+
+/// Whether a snapshot written by anka `version` holds the windows' real
+/// `automatic-rename` state. Before 0.13.5 the field was always written as
+/// `true`; believing that would hand names the user picked back to tmux, so
+/// those snapshots keep the old behaviour: every name restored as fixed.
+fn records_automatic_rename(version: &str) -> bool {
+    let mut parts = version.split('.').map(|p| p.parse::<u32>().ok());
+    match (parts.next().flatten(), parts.next().flatten(), parts.next().flatten()) {
+        (Some(major), Some(minor), Some(patch)) => (major, minor, patch) >= (0, 13, 5),
+        _ => false,
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -73,6 +91,7 @@ pub struct Window {
     pub name: String,
     pub active: bool,
     pub layout: String,
+    /// Whether tmux names this window itself; false for a name the user set.
     pub automatic_rename: bool,
     pub panes: Vec<Pane>,
 }
@@ -126,6 +145,28 @@ mod tests {
         let data = minimal_valid_snapshot_json();
         let snap = parse_snapshot(&data).expect("current schema must parse");
         assert_eq!(snap.schema, SCHEMA);
+    }
+
+    #[test]
+    fn automatic_rename_is_only_believed_from_versions_that_record_it() {
+        for (version, expected) in [
+            ("0.12.7", false),
+            ("0.13.4", false),
+            ("0.13.5", true),
+            ("0.13.10", true),
+            ("1.0.0", true),
+            ("t", false),
+            ("", false),
+        ] {
+            let data = format!(
+                r#"{{"schema":1,"anka_version":"{version}","saved_at":"t",
+                "client":{{"active_session":null,"last_session":null}},
+                "sessions":[{{"name":"s","windows":[{{"index":1,"name":"w","active":true,
+                "layout":"","automatic_rename":true,"panes":[]}}]}}]}}"#
+            );
+            let snap = parse_snapshot(data.as_bytes()).unwrap();
+            assert_eq!(snap.sessions[0].windows[0].automatic_rename, expected, "{version}");
+        }
     }
 
     #[test]
